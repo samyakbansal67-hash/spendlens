@@ -1,152 +1,68 @@
-import { createClient } from '@/lib/supabase/server'
-import { ScrollText, Filter } from 'lucide-react'
-
-export default async function LogsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ model?: string; status?: string; date?: string }>
-}) {
-  const params = await searchParams
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return null
-
-  const { data: memberships } = await supabase
-    .from('org_members')
-    .select('org_id')
-    .eq('user_id', user.id)
-    .limit(1)
-
-  const orgId = memberships?.[0]?.org_id
-
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('id')
-    .eq('org_id', orgId)
-
-  const projectIds = projects?.map(p => p.id) || []
-
-  // Build query
-  let query = supabase
-    .from('request_logs')
-    .select('*')
-    .in('project_id', projectIds)
-    .order('created_at', { ascending: false })
-    .limit(100)
-
-  if (params.model) query = query.eq('model', params.model)
-  if (params.status) query = query.eq('status', params.status)
-  if (params.date) query = query.gte('created_at', params.date)
-
-  const { data: logs } = await query
-
-  const statusColors: Record<string, string> = {
-    success: 'bg-emerald-400/10 text-emerald-400',
-    error: 'bg-red-400/10 text-red-400',
-    budget_exceeded: 'bg-red-400/10 text-red-400',
-    loop_killed: 'bg-amber-400/10 text-amber-400',
-    rate_limited: 'bg-orange-400/10 text-orange-400',
-  }
+export default function LogsPage() {
+  const logs = [
+    { id: 'req_8x2k', key: 'prod-openai', model: 'gpt-4o', tokens: 2340, cost: 0.12, latency: '1.2s', status: 'passed', time: '2s ago' },
+    { id: 'req_7m9p', key: 'staging-openai', model: 'claude-3.5-sonnet', tokens: 1102, cost: 0.08, latency: '0.9s', status: 'passed', time: '15s ago' },
+    { id: 'req_4j1w', key: 'dev-testing', model: 'gpt-4o-mini', tokens: 890, cost: 0.01, latency: '-', status: 'blocked', time: '1m ago', reason: 'Budget cap reached' },
+    { id: 'req_3v8n', key: 'prod-openai', model: 'gpt-4o', tokens: 4521, cost: 0.23, latency: '2.1s', status: 'passed', time: '3m ago' },
+    { id: 'req_2q5r', key: 'prod-anthropic', model: 'claude-3-opus', tokens: 12400, cost: 0.62, latency: '3.4s', status: 'passed', time: '5m ago' },
+    { id: 'req_1t6y', key: 'dev-testing', model: 'gpt-4o-mini', tokens: 210, cost: 0.002, latency: '-', status: 'blocked', time: '6m ago', reason: 'Loop detected (7 identical calls)' },
+    { id: 'req_0h3d', key: 'prod-openai', model: 'gpt-4o', tokens: 8900, cost: 0.44, latency: '1.8s', status: 'passed', time: '8m ago' },
+    { id: 'req_9f7a', key: 'staging-openai', model: 'gpt-4o-mini', tokens: 540, cost: 0.003, latency: '0.4s', status: 'passed', time: '10m ago' },
+  ]
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Request Logs</h1>
-        <p className="text-sm text-gray-500 mt-1">Every API request routed through SpendLens</p>
-      </div>
-
-      {/* Filters */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <Filter className="w-4 h-4 text-gray-500" />
-        <form className="flex gap-2 flex-wrap">
-          <select
-            name="status"
-            className="px-3 py-1.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-gray-300 text-sm focus:outline-none focus:border-[#6366f1]"
-          >
-            <option value="">All Status</option>
-            <option value="success">Success</option>
-            <option value="error">Error</option>
-            <option value="budget_exceeded">Budget Exceeded</option>
-            <option value="loop_killed">Loop Killed</option>
-            <option value="rate_limited">Rate Limited</option>
-          </select>
-          <input
-            type="date"
-            name="date"
-            className="px-3 py-1.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-gray-300 text-sm focus:outline-none focus:border-[#6366f1]"
-          />
-          <button
-            type="submit"
-            className="px-4 py-1.5 rounded-lg bg-[#6366f1] text-white text-sm hover:bg-[#5558e6] transition-colors"
-          >
+    <div className="max-w-[1100px]">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h1 className="text-[24px] font-bold text-purple-deeper tracking-tight">Request Logs</h1>
+          <p className="mt-1 text-[14px] text-purple-light">Every API call routed through SpendLens, with cost and status.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="px-4 py-2 rounded-full bg-lavender text-purple-soft text-[13px] font-medium hover:bg-lavender-2 transition-colors">
             Filter
           </button>
-        </form>
+          <button className="px-4 py-2 rounded-full bg-lavender text-purple-soft text-[13px] font-medium hover:bg-lavender-2 transition-colors">
+            Export CSV
+          </button>
+        </div>
       </div>
 
-      {/* Logs Table */}
-      {(!logs || logs.length === 0) ? (
-        <div className="text-center py-20 rounded-xl bg-[#12121a] border border-[#1e1e28]">
-          <ScrollText className="w-12 h-12 mx-auto mb-4 text-gray-600" />
-          <h2 className="text-lg font-medium text-white mb-2">No logs yet</h2>
-          <p className="text-gray-500">Start making API requests through SpendLens to see logs here</p>
-        </div>
-      ) : (
-        <div className="rounded-xl bg-[#12121a] border border-[#1e1e28] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-gray-500 border-b border-[#1e1e28] bg-[#0e0e14]">
-                  <th className="text-left px-4 py-3 font-medium">Time</th>
-                  <th className="text-left px-4 py-3 font-medium">Model</th>
-                  <th className="text-left px-4 py-3 font-medium">Endpoint</th>
-                  <th className="text-left px-4 py-3 font-medium">Status</th>
-                  <th className="text-right px-4 py-3 font-medium">Tokens</th>
-                  <th className="text-right px-4 py-3 font-medium">Cost</th>
-                  <th className="text-right px-4 py-3 font-medium">Latency</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1e1e28]">
-                {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#16161a]/50 transition-colors">
-                    <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
-                      {new Date(log.created_at).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-white font-mono text-xs">
-                      {log.model}
-                      {log.routed_from_model && (
-                        <span className="text-[#6366f1] ml-1">
-                          (routed from {log.routed_from_model})
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-gray-400 font-mono text-xs">
-                      {log.endpoint}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${statusColors[log.status] || 'bg-gray-400/10 text-gray-400'}`}>
-                        {log.status}
-                        {log.is_loop && ' 🔄'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right text-gray-400 font-mono text-xs">
-                      {log.prompt_tokens + log.completion_tokens}
-                      <span className="text-gray-600 ml-1">({log.prompt_tokens}+{log.completion_tokens})</span>
-                    </td>
-                    <td className="px-4 py-3 text-right text-white font-mono text-xs">
-                      ${Number(log.cost_usd).toFixed(6)}
-                    </td>
-                    <td className="px-4 py-3 text-right text-gray-400 text-xs">
-                      {log.latency_ms ? `${log.latency_ms}ms` : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <div className="glass rounded-[24px] overflow-hidden">
+        <table className="w-full">
+          <thead>
+            <tr className="text-[12px] text-purple-light uppercase tracking-wider border-b border-[#e8e2f8] bg-lavender/30">
+              <th className="text-left p-4 font-medium">Request ID</th>
+              <th className="text-left p-4 font-medium">Key</th>
+              <th className="text-left p-4 font-medium">Model</th>
+              <th className="text-left p-4 font-medium">Tokens</th>
+              <th className="text-left p-4 font-medium">Cost</th>
+              <th className="text-left p-4 font-medium">Latency</th>
+              <th className="text-left p-4 font-medium">Status</th>
+              <th className="text-right p-4 font-medium">Time</th>
+            </tr>
+          </thead>
+          <tbody className="text-[13px]">
+            {logs.map((l) => (
+              <tr key={l.id} className="border-b border-[#f0e9df]/50 last:border-0 hover:bg-lavender/20 transition-colors">
+                <td className="p-4 font-mono text-[12px] text-purple-muted">{l.id}</td>
+                <td className="p-4 font-mono text-[12px] text-purple-soft">{l.key}</td>
+                <td className="p-4 text-purple-deeper">{l.model}</td>
+                <td className="p-4 text-purple-light">{l.tokens.toLocaleString()}</td>
+                <td className="p-4 font-semibold text-purple-deeper">${l.cost.toFixed(2)}</td>
+                <td className="p-4 text-purple-light">{l.latency}</td>
+                <td className="p-4">
+                  {l.status === 'passed' ? (
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-600">✓ Passed</span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600" title={l.reason}>✕ Blocked</span>
+                  )}
+                </td>
+                <td className="p-4 text-right text-purple-light">{l.time}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

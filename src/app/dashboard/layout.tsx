@@ -1,20 +1,27 @@
-import { DashboardSidebar } from './sidebar'
-import { DashboardTopbar } from './topbar'
+import Sidebar from './sidebar'
+import Topbar from './topbar'
+import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
   return (
-    <div className="min-h-screen bg-[#0a0a0f]">
-      <DashboardSidebar />
-      <DashboardTopbar />
-      <main className="ml-64 pt-16">
-        <div className="p-6 max-w-7xl">
+    <div className="min-h-screen bg-cream flex relative">
+      <div className="noise" />
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-h-screen relative">
+        <Topbar />
+        <main className="flex-1 p-6 md:p-8">
           {children}
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

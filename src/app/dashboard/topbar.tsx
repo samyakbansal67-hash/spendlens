@@ -1,31 +1,40 @@
-import { createClient } from '@/lib/supabase/server'
-import { Bell } from 'lucide-react'
+'use client'
+
 import Link from 'next/link'
 
-export async function DashboardTopbar() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
+export default function Topbar() {
   return (
-    <header className="fixed top-0 left-64 right-0 h-16 bg-[#0e0e14]/80 backdrop-blur-md border-b border-[#1e1e28] flex items-center justify-between px-6 z-30">
-      <div />
-
-      <div className="flex items-center gap-4">
-        {/* Alerts */}
-        <Link
-          href="/dashboard/alerts"
-          className="relative p-2 rounded-lg text-gray-400 hover:text-white hover:bg-[#16161a] transition-colors"
-        >
-          <Bell className="w-5 h-5" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#6366f1] rounded-full" />
+    <header className="sticky top-0 z-30 glass border-b border-[#f0e9df]/80">
+      <div className="flex items-center justify-between px-6 py-3.5">
+        {/* Mobile logo */}
+        <Link href="/" className="md:hidden flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-purple flex items-center justify-center">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />
+            </svg>
+          </div>
+          <span className="text-[16px] font-semibold text-purple-deeper">SpendLens</span>
         </Link>
 
-        {/* User */}
+        {/* Search */}
+        <div className="hidden md:flex items-center gap-2 px-4 py-2 rounded-xl bg-white/60 border border-[#e8e2f8] w-[320px] focus-ring transition-all">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9a93b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <span className="text-[13px] text-purple-light/50">Search keys, projects, logs…</span>
+          <kbd className="ml-auto text-[10px] text-purple-light/40 px-1.5 py-0.5 rounded border border-[#e8e2f8] bg-white/40 font-mono">⌘K</kbd>
+        </div>
+
+        {/* Right side */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#6366f1]/20 border border-[#6366f1]/30 flex items-center justify-center text-[#6366f1] text-sm font-medium">
-            {user?.email?.[0]?.toUpperCase() || 'U'}
+          {/* Alerts bell */}
+          <button className="relative w-9 h-9 rounded-xl bg-white/60 border border-[#e8e2f8] flex items-center justify-center hover:bg-lavender transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5a527e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">3</span>
+          </button>
+
+          {/* User avatar */}
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple to-[#a17af0] flex items-center justify-center text-white text-[13px] font-semibold">
+            S
           </div>
-          <span className="text-sm text-gray-300 hidden md:block">{user?.email}</span>
         </div>
       </div>
     </header>

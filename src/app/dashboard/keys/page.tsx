@@ -1,209 +1,75 @@
-import { createClient } from '@/lib/supabase/server'
-import { Plus, Key, Eye, EyeOff, Copy } from 'lucide-react'
-import Link from 'next/link'
-
-export default async function KeysPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return null
-
-  const { data: memberships } = await supabase
-    .from('org_members')
-    .select('org_id')
-    .eq('user_id', user.id)
-    .limit(1)
-
-  const orgId = memberships?.[0]?.org_id
-
-  const { data: projects } = await supabase
-    .from('projects')
-    .select('id, name')
-    .eq('org_id', orgId)
-
-  const projectIds = projects?.map(p => p.id) || []
-
-  const { data: apiKeys } = await supabase
-    .from('api_keys')
-    .select('*')
-    .in('project_id', projectIds)
-    .order('created_at', { ascending: false })
-
-  const projectMap = Object.fromEntries(projects?.map(p => [p.id, p.name]) || [])
+export default function KeysPage() {
+  const keys = [
+    { name: 'prod-openai', project: 'Production API', provider: 'OpenAI', budget: '$50/mo', used: 82, status: 'active' },
+    { name: 'prod-anthropic', project: 'Production API', provider: 'Anthropic', budget: '$100/mo', used: 64, status: 'active' },
+    { name: 'staging-openai', project: 'Staging', provider: 'OpenAI', budget: '$20/mo', used: 45, status: 'active' },
+    { name: 'dev-testing', project: 'R&D', provider: 'OpenAI', budget: '$5/mo', used: 95, status: 'paused' },
+  ]
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="max-w-[1100px]">
+      <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-white">API Keys</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Virtual keys with budget caps — route through SpendLens to control costs
-          </p>
+          <h1 className="text-[24px] font-bold text-purple-deeper tracking-tight">API Keys</h1>
+          <p className="mt-1 text-[14px] text-purple-light">Virtual keys with built-in budget caps and loop detection.</p>
         </div>
+        <button className="px-5 py-2.5 rounded-full bg-purple text-white text-[14px] font-medium hover:bg-purple-dark transition-all shadow-purple active:scale-[0.98]">
+          + Create Key
+        </button>
       </div>
 
-      {/* Create Key Form */}
-      <div className="p-6 rounded-xl bg-[#12121a] border border-[#1e1e28]">
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <Plus className="w-5 h-5 text-[#6366f1]" />
-          Create New Key
-        </h2>
-        <form action="/api/keys/create" method="post" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Project</label>
-            <select
-              name="project_id"
-              required
-              className="w-full px-3 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-white text-sm focus:outline-none focus:border-[#6366f1] transition-colors"
-            >
-              {projects?.map(p => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Name</label>
-            <input
-              type="text"
-              name="name"
-              required
-              placeholder="e.g. Production GPT-4"
-              className="w-full px-3 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-white text-sm placeholder-gray-600 focus:outline-none focus:border-[#6366f1] transition-colors"
-            />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Provider</label>
-            <select
-              name="provider"
-              required
-              className="w-full px-3 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-white text-sm focus:outline-none focus:border-[#6366f1] transition-colors"
-            >
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-              <option value="google">Google AI</option>
-              <option value="bedrock">AWS Bedrock</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Real API Key</label>
-            <input
-              type="password"
-              name="real_key"
-              required
-              placeholder="sk-... / sk-ant-..."
-              className="w-full px-3 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-white text-sm placeholder-gray-600 focus:outline-none focus:border-[#6366f1] transition-colors"
-            />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Daily Budget ($)</label>
-            <input
-              type="number"
-              name="budget_daily"
-              step="0.01"
-              placeholder="10.00"
-              className="w-full px-3 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-white text-sm placeholder-gray-600 focus:outline-none focus:border-[#6366f1] transition-colors"
-            />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Monthly Budget ($)</label>
-            <input
-              type="number"
-              name="budget_monthly"
-              step="0.01"
-              placeholder="100.00"
-              className="w-full px-3 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-white text-sm placeholder-gray-600 focus:outline-none focus:border-[#6366f1] transition-colors"
-            />
-          </div>
-          <div className="md:col-span-2">
-            <button
-              type="submit"
-              className="px-6 py-2.5 rounded-lg bg-[#6366f1] text-white text-sm font-medium hover:bg-[#5558e6] transition-colors"
-            >
-              Generate Virtual Key
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Keys List */}
-      {(!apiKeys || apiKeys.length === 0) ? (
-        <div className="text-center py-12 rounded-xl bg-[#12121a] border border-[#1e1e28]">
-          <Key className="w-12 h-12 mx-auto mb-4 text-gray-600" />
-          <h2 className="text-lg font-medium text-white mb-2">No API keys yet</h2>
-          <p className="text-gray-500">Create one above to start routing through SpendLens</p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {apiKeys.map((key) => (
-            <div
-              key={key.id}
-              className="p-5 rounded-xl bg-[#12121a] border border-[#1e1e28] hover:border-[#2a2a35] transition-colors"
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${
-                    key.provider === 'openai' ? 'bg-emerald-400/10' :
-                    key.provider === 'anthropic' ? 'bg-amber-400/10' :
-                    key.provider === 'google' ? 'bg-blue-400/10' :
-                    'bg-purple-400/10'
-                  }`}>
-                    <Key className={`w-4 h-4 ${
-                      key.provider === 'openai' ? 'text-emerald-400' :
-                      key.provider === 'anthropic' ? 'text-amber-400' :
-                      key.provider === 'google' ? 'text-blue-400' :
-                      'text-purple-400'
-                    }`} />
+      <div className="glass rounded-[24px] overflow-hidden">
+        <table className="w-full">
+          <thead>
+            <tr className="text-[12px] text-purple-light uppercase tracking-wider border-b border-[#e8e2f8] bg-lavender/30">
+              <th className="text-left p-4 font-medium">Key Name</th>
+              <th className="text-left p-4 font-medium">Project</th>
+              <th className="text-left p-4 font-medium">Provider</th>
+              <th className="text-left p-4 font-medium">Budget</th>
+              <th className="text-left p-4 font-medium">Usage</th>
+              <th className="text-left p-4 font-medium">Status</th>
+              <th className="text-right p-4 font-medium"></th>
+            </tr>
+          </thead>
+          <tbody className="text-[13px]">
+            {keys.map((k) => (
+              <tr key={k.name} className="border-b border-[#f0e9df]/50 last:border-0 hover:bg-lavender/20 transition-colors">
+                <td className="p-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-purple/10 flex items-center justify-center">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7b6cf2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 6.5m0 0 3 3L22 4l-3-3-3.5 5.5Z"/></svg>
+                    </div>
+                    <span className="font-mono text-[12px] text-purple-soft font-medium">sl_{k.name}</span>
                   </div>
-                  <div>
-                    <h3 className="text-white font-medium">{key.name}</h3>
-                    <p className="text-xs text-gray-500">{projectMap[key.project_id]} · {key.provider}</p>
+                </td>
+                <td className="p-4 text-purple-deeper">{k.project}</td>
+                <td className="p-4 text-purple-light">{k.provider}</td>
+                <td className="p-4 font-semibold text-purple-deeper">{k.budget}</td>
+                <td className="p-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-16 h-2 rounded-full bg-lavender overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${k.used > 80 ? 'bg-rose-400' : k.used > 60 ? 'bg-amber-300' : 'bg-emerald-300'}`}
+                        style={{ width: `${k.used}%` }}
+                      />
+                    </div>
+                    <span className="text-[12px] text-purple-light">{k.used}%</span>
                   </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs px-2 py-1 rounded font-medium ${
-                    key.is_active ? 'bg-emerald-400/10 text-emerald-400' : 'bg-gray-400/10 text-gray-500'
+                </td>
+                <td className="p-4">
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                    k.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
                   }`}>
-                    {key.is_active ? 'Active' : 'Disabled'}
+                    {k.status === 'active' ? '● Active' : '● Paused'}
                   </span>
-                  <form action="/api/keys/toggle" method="post">
-                    <input type="hidden" name="key_id" value={key.id} />
-                    <button type="submit" className="text-xs text-gray-600 hover:text-white transition-colors">
-                      {key.is_active ? 'Disable' : 'Enable'}
-                    </button>
-                  </form>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-                <div>
-                  <span className="text-gray-500">Key Prefix</span>
-                  <p className="text-white font-mono mt-0.5">{key.key_prefix}••••</p>
-                </div>
-                <div>
-                  <span className="text-gray-500">Total Spend</span>
-                  <p className="text-white font-mono mt-0.5">${Number(key.total_spend).toFixed(4)}</p>
-                </div>
-                <div>
-                  <span className="text-gray-500">Requests</span>
-                  <p className="text-white font-mono mt-0.5">{key.total_requests}</p>
-                </div>
-                <div>
-                  <span className="text-gray-500">Daily / Monthly</span>
-                  <p className="text-white font-mono mt-0.5">${Number(key.budget_daily || 0).toFixed(2)} / ${Number(key.budget_monthly || 0).toFixed(2)}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Usage Note */}
-      <div className="p-4 rounded-lg bg-[#6366f1]/5 border border-[#6366f1]/10">
-        <p className="text-sm text-gray-400">
-          <strong className="text-[#6366f1]">How to use:</strong> Replace your real API key with the virtual key prefix shown above. 
-          Requests go through SpendLens proxy → budget checks → your real key.{' '}
-          <Link href="/docs" className="text-[#6366f1] hover:underline">Read docs →</Link>
-        </p>
+                </td>
+                <td className="p-4 text-right">
+                  <button className="text-[12px] text-purple hover:text-purple-dark transition-colors font-medium">Edit</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )

@@ -1,143 +1,114 @@
-import { createClient } from '@/lib/supabase/server'
-import { CreditCard, Check } from 'lucide-react'
-import Link from 'next/link'
-
-export default async function BillingPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return null
-
-  const { data: memberships } = await supabase
-    .from('org_members')
-    .select('org_id')
-    .eq('user_id', user.id)
-    .limit(1)
-
-  const orgId = memberships?.[0]?.org_id
-
-  const { data: subscription } = await supabase
-    .from('subscriptions')
-    .select('*')
-    .eq('org_id', orgId)
-    .eq('status', 'active')
-    .single()
-
-  const plan = subscription?.plan || 'free'
-
-  const plans = [
-    {
-      name: 'Free',
-      price: '$0',
-      period: '/mo',
-      current: plan === 'free',
-      features: ['1 project', '3 virtual keys', 'Loop detection', 'Budget caps', '7-day log retention'],
-    },
-    {
-      name: 'Pro',
-      price: '$29',
-      period: '/mo',
-      current: plan === 'pro',
-      popular: true,
-      features: ['10 projects', 'Unlimited keys', 'Smart model routing', 'Email alerts', '30-day log retention', 'Priority support'],
-      checkoutId: process.env.LEMONSQUEEZY_PRO_VARIANT_ID,
-    },
-    {
-      name: 'Team',
-      price: '$99',
-      period: '/mo',
-      current: plan === 'team',
-      features: ['Unlimited projects', 'Team management', 'Slack alerts', '90-day log retention', 'Custom pricing rules', 'Dedicated support'],
-      checkoutId: process.env.LEMONSQUEEZY_TEAM_VARIANT_ID,
-    },
-  ]
-
+export default function BillingPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Billing</h1>
-        <p className="text-sm text-gray-500 mt-1">Manage your subscription and payment method</p>
+    <div className="max-w-[1100px]">
+      <div className="mb-8">
+        <h1 className="text-[24px] font-bold text-purple-deeper tracking-tight">Billing & Plan</h1>
+        <p className="mt-1 text-[14px] text-purple-light">Manage your subscription, usage, and payment method.</p>
       </div>
 
-      {/* Current Plan */}
-      <div className="p-6 rounded-xl bg-[#12121a] border border-[#1e1e28]">
-        <div className="flex items-center justify-between">
+      {/* Current plan */}
+      <div className="shine glass rounded-[24px] p-7 mb-6 border border-[#e4dcff]">
+        <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-[#6366f1]" />
-              Current Plan: <span className="text-[#6366f1] capitalize">{plan}</span>
-            </h2>
-            {subscription?.current_period_end && (
-              <p className="text-sm text-gray-500 mt-1">
-                Renews {new Date(subscription.current_period_end).toLocaleDateString()}
-              </p>
-            )}
+            <div className="flex items-center gap-2.5 mb-2">
+              <span className="px-3 py-1 rounded-full bg-lavender text-purple text-[12px] font-semibold uppercase tracking-wider">Free Plan</span>
+            </div>
+            <h2 className="text-[20px] font-bold text-purple-deeper">You&apos;re on the free tier</h2>
+            <p className="mt-1 text-[14px] text-purple-light">1 project, 3 keys, basic loop detection, email alerts.</p>
           </div>
-          {plan !== 'free' && (
-            <form action="/api/billing/portal" method="post">
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[#16161a] border border-[#2a2a35] text-gray-300 text-sm hover:border-[#3a3a45] transition-colors"
-              >
-                Manage Subscription
-              </button>
-            </form>
-          )}
+          <button className="px-6 py-3 rounded-full bg-purple text-white text-[14px] font-semibold hover:bg-purple-dark transition-all shadow-purple active:scale-[0.98]">
+            Upgrade to Pro →
+          </button>
+        </div>
+
+        {/* Usage meters */}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-5">
+          {[
+            { label: 'Projects', used: 1, max: 1 },
+            { label: 'API Keys', used: 3, max: 3 },
+            { label: 'Monthly Spend', used: 342, max: 500 },
+          ].map((u) => {
+            const pct = Math.round((u.used / u.max) * 100)
+            return (
+              <div key={u.label} className="p-4 rounded-xl bg-white/60 border border-[#e8e2f8]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[13px] text-purple-light font-medium">{u.label}</span>
+                  <span className="text-[13px] font-semibold text-purple-soft">{u.used}/{u.max}</span>
+                </div>
+                <div className="h-2 rounded-full bg-lavender overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${pct > 80 ? 'bg-rose-400' : 'bg-gradient-to-r from-purple to-[#a17af0]'}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            )
+          })}
         </div>
       </div>
 
-      {/* Plans */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {plans.map((p) => (
+      {/* Plans comparison */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+        {[
+          { name: 'Free', price: '$0', period: '/mo', features: ['1 project', '3 API keys', 'Basic loop detection', 'Email alerts'], current: true },
+          { name: 'Pro', price: '$29', period: '/mo', features: ['10 projects', '50 API keys', 'Advanced loop detection', 'Slack + email alerts', 'Priority support'], popular: true },
+          { name: 'Team', price: '$99', period: '/mo', features: ['Unlimited projects', 'Unlimited keys', 'Custom thresholds', 'SSO / SAML', 'Dedicated support', 'Custom SLA'] },
+        ].map((plan) => (
           <div
-            key={p.name}
-            className={`p-6 rounded-xl bg-[#12121a] border transition-colors ${
-              p.current ? 'border-[#6366f1]' : p.popular ? 'border-[#6366f1]/30' : 'border-[#1e1e28]'
+            key={plan.name}
+            className={`rounded-[24px] p-6 ${
+              plan.popular
+                ? 'bg-gradient-to-br from-purple-deeper to-purple-mid text-white shadow-[0_22px_44px_-18px_rgba(40,20,80,0.55)]'
+                : plan.current
+                ? 'glass border-2 border-purple'
+                : 'glass border border-[#e8e2f8]'
             }`}
           >
-            {p.popular && (
-              <span className="inline-block px-2 py-0.5 bg-[#6366f1] text-white text-xs rounded font-medium mb-3">
-                POPULAR
+            {plan.popular && (
+              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold uppercase tracking-wider mb-3">
+                Most Popular
               </span>
             )}
-            <h3 className="text-white font-semibold">{p.name}</h3>
-            <p className="text-3xl font-bold text-white mt-2">
-              {p.price}<span className="text-base text-gray-500">{p.period}</span>
-            </p>
-            <ul className="mt-4 space-y-2">
-              {p.features.map((f) => (
-                <li key={f} className="flex items-center gap-2 text-sm text-gray-400">
-                  <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  {f}
+            <h3 className={`text-[18px] font-bold ${plan.popular ? 'text-white' : 'text-purple-deeper'}`}>{plan.name}</h3>
+            <div className="mt-2 flex items-baseline gap-1">
+              <span className={`text-[32px] font-bold ${plan.popular ? 'text-white' : 'text-purple-deeper'}`}>{plan.price}</span>
+              <span className={`text-[14px] ${plan.popular ? 'text-white/60' : 'text-purple-light'}`}>{plan.period}</span>
+            </div>
+            <ul className="mt-5 space-y-2.5">
+              {plan.features.map((f) => (
+                <li key={f} className={`flex items-center gap-2 text-[13px] ${plan.popular ? 'text-white/80' : 'text-purple-soft'}`}>
+                  <span className={plan.popular ? 'text-pink' : 'text-purple'}>✓</span> {f}
                 </li>
               ))}
             </ul>
-            {p.current ? (
-              <div className="mt-6 py-2.5 rounded-lg bg-[#6366f1]/10 border border-[#6366f1]/20 text-[#6366f1] text-sm font-medium text-center">
-                Current Plan
-              </div>
-            ) : p.name !== 'Free' ? (
-              <Link
-                href={`/api/billing/checkout?plan=${p.name.toLowerCase()}`}
-                className="block mt-6 py-2.5 rounded-lg bg-[#6366f1] text-white text-sm font-medium hover:bg-[#5558e6] transition-colors text-center"
-              >
-                Upgrade to {p.name}
-              </Link>
-            ) : (
-              <div className="mt-6 py-2.5 rounded-lg bg-[#16161a] border border-[#2a2a35] text-gray-500 text-sm font-medium text-center">
-                Default
-              </div>
-            )}
+            <button
+              className={`w-full mt-6 py-2.5 rounded-full text-[14px] font-semibold transition-all active:scale-[0.98] ${
+                plan.popular
+                  ? 'bg-white text-purple-deeper hover:bg-cream'
+                  : plan.current
+                  ? 'bg-lavender text-purple cursor-default'
+                  : 'bg-purple text-white hover:bg-purple-dark shadow-purple'
+              }`}
+            >
+              {plan.current ? 'Current Plan' : 'Upgrade'}
+            </button>
           </div>
         ))}
       </div>
 
-      {/* Payment Methods Note */}
-      <div className="p-4 rounded-lg bg-[#6366f1]/5 border border-[#6366f1]/10">
-        <p className="text-sm text-gray-400">
-          <strong className="text-[#6366f1]">Payments:</strong> International customers pay via LemonSqueezy (cards, PayPal). 
-          Indian customers can also pay via Razorpay (UPI, cards, net banking). All payments are secure and encrypted.
-        </p>
+      {/* Payment method */}
+      <div className="glass rounded-[24px] p-6 border border-[#e8e2f8]">
+        <h3 className="text-[16px] font-semibold text-purple-deeper mb-4">Payment Method</h3>
+        <div className="flex items-center gap-4 p-4 rounded-xl bg-lavender/30 border border-dashed border-[#e4dcff]">
+          <div className="w-12 h-8 rounded-md bg-purple-deeper/10 flex items-center justify-center text-[20px]">💳</div>
+          <div>
+            <p className="text-[14px] text-purple-light font-medium">No payment method on file</p>
+            <p className="text-[12px] text-purple-light/60">Add a card to upgrade to Pro or Team</p>
+          </div>
+          <button className="ml-auto px-4 py-2 rounded-full border border-[#e4dcff] text-purple text-[13px] font-medium hover:bg-lavender transition-colors">
+            + Add Card
+          </button>
+        </div>
       </div>
     </div>
   )

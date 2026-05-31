@@ -1,25 +1,20 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "SpendLens — AI Cost Control That Actually Works",
-  description: "Drop-in proxy between your app and OpenAI/Anthropic. Set per-key budgets, kill agent loops automatically, and see exactly where your money goes.",
-  keywords: ["AI cost control", "OpenAI budget", "Anthropic budget", "API cost management", "agent loop detection"],
+  title: "SpendLens — AI Cost Control Proxy",
+  description: "Stop AI bill surprises. Budget caps, loop detection, and real-time cost tracking for OpenAI, Anthropic & Bedrock.",
+  keywords: "AI cost control, API budget, OpenAI proxy, Anthropic proxy, AI spending monitor, agent loop detection",
+  authors: [{ name: "SpendLens" }],
   openGraph: {
-    title: "SpendLens — AI Cost Control That Actually Works",
-    description: "Never get surprise AI bills again. Budget caps, loop detection, real-time cost tracking.",
+    title: "SpendLens — AI Cost Control Proxy",
+    description: "Stop AI bill surprises. Budget caps, loop detection, and real-time cost tracking.",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SpendLens — AI Cost Control Proxy",
+    description: "Stop AI bill surprises. Budget caps, loop detection, and real-time cost tracking.",
   },
 };
 
@@ -29,11 +24,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-[#0a0a0f]">{children}</body>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet"
+        />
+        <meta name="theme-color" content="#7b6cf2" />
+      </head>
+      <body className="antialiased">
+        {children}
+      </body>
     </html>
   );
 }
